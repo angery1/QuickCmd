@@ -20,7 +20,7 @@ try {
     Invoke-QuickCmdCompiler @('/target:exe','/out:artifacts\Icon.exe','/r:System.Drawing.dll','src\Icon.cs')
     & .\artifacts\Icon.exe .\artifacts\QuickCmd.ico
     if ($LASTEXITCODE -ne 0) {throw 'Icon generation failed.'}
-    $shared=@($refs)+@('/win32manifest:src\app.manifest','/win32icon:artifacts\QuickCmd.ico','/resource:src\Theme.xaml,Theme.xaml','/resource:artifacts\QuickCmd.ico,QuickCmd.ico','src\Core.cs','src\Ui.cs','src\Menu.cs','src\Editor.cs')
+    $shared=@($refs)+@('/win32manifest:src\app.manifest','/win32icon:artifacts\QuickCmd.ico','/resource:src\Theme.xaml,Theme.xaml','/resource:artifacts\QuickCmd.ico,QuickCmd.ico','src\Core.cs','src\RunLine.cs','src\WindowLayout.cs','src\Ui.cs','src\Menu.cs','src\Editor.cs')
     Invoke-QuickCmdCompiler (@('/target:winexe','/out:artifacts\QuickCmd\QuickCmd.exe')+$shared)
     # A build must never replace a user's existing command list.
     $target=Join-Path $release 'commands.json'

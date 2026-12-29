@@ -9,15 +9,14 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shell;
 using System.Windows.Threading;
 using System.Diagnostics;
 
 [assembly: AssemblyTitle("QuickCmd")]
 [assembly: AssemblyProduct("QuickCmd")]
 [assembly: AssemblyDescription("本地快捷命令菜单")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 namespace QuickCmd {
     internal static class Display {
         public static void Configure() {
@@ -48,7 +47,7 @@ namespace QuickCmd {
         }
     }
     static class Ui {
-        public const string Ink="#152440", Quiet="#586B84", Blue="#245ACF", Line="#DCE4EE", Muted="#697B93", White="#FFFFFF";
+        public const string Ink="#1D1D1F", Quiet="#666973", Blue="#006DEA", Line="#E3E4E9", Muted="#777A83", White="#FFFFFF";
         // All keys come from the fixed application palette. Brushes are immutable on the UI thread.
         static readonly System.Collections.Generic.Dictionary<string,Brush> palette=new System.Collections.Generic.Dictionary<string,Brush>();
         public static Brush B(string hex) {
@@ -89,6 +88,13 @@ namespace QuickCmd {
             var t=new TextBlock { Text=g,FontSize=size,FontFamily=new FontFamily("Segoe MDL2 Assets"),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center };
             if(color!=null)t.Foreground=B(color);return t;
         }
+        public static FrameworkElement Folder(string ink) {
+            return new System.Windows.Shapes.Path {
+                Data=Geometry.Parse("M 1.5,5 Q 1.5,3 3.5,3 L 7.4,3 L 9.6,5.4 H 16.5 Q 18.5,5.4 18.5,7.4 V 15 Q 18.5,17 16.5,17 H 3.5 Q 1.5,17 1.5,15 Z M 2,8 H 18"),
+                Width=18,Height=15,Stretch=Stretch.Fill,Stroke=B(ink),StrokeThickness=1.45,
+                StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
+            };
+        }
         public static Border Box(UIElement c,string bg,double r,double x,double y) {
             return new Border { Background=B(bg),CornerRadius=new CornerRadius(r),Padding=new Thickness(x,y,x,y),Child=c,VerticalAlignment=VerticalAlignment.Center };
         }
@@ -104,7 +110,7 @@ namespace QuickCmd {
             return b;
         }
         public static Button IconBtn(string glyph,string name,Action act) {
-            var b=Btn("",act,"clear",glyph).Tip(name); b.Width=34;b.Height=34;b.Padding=new Thickness(0);return b;
+            var b=Btn("",act,"clear",glyph).Tip(name); b.Width=29;b.Height=29;b.MinHeight=26;b.Padding=new Thickness(0);return b;
         }
         public static TextBox Input(string name,string text="",int max=2048) {
             var t=new TextBox { Text=text??"",MaxLength=max };
@@ -143,40 +149,81 @@ namespace QuickCmd {
         protected readonly StackPanel Actions;
         protected readonly Border Body, Footer;
         protected readonly Grid TitleBar;
+        protected readonly Grid Surface;
+        protected readonly Button zoomDot;
+        Button Traffic(string color,string glyph,string hint,Action action) {
+            var b=Ui.Btn(glyph,action,"traffic").Tip(hint);
+            b.Background=Ui.B(color);
+            return b;
+        }
         public Sheet(Window owner,string caption,double w,bool home=false) {
             if(owner!=null)Owner=owner;
-            Title=home?"QuickCmd":caption+" · QuickCmd"; Icon=Ui.AppIcon();
-            FontFamily=new FontFamily("Segoe UI, Microsoft YaHei UI");FontSize=14;
+            Title=home?"QuickCmd":caption+" · QuickCmd";Icon=Ui.AppIcon();
+            FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI");
+            FontSize=14;
             TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
-            FontWeight=FontWeights.Normal; SnapsToDevicePixels=true;UseLayoutRounding=true;
-            Foreground=Ui.B(Ui.Ink); Background=Ui.B(home?"#F7F9FC":"#FFFFFF");
-            WindowStyle=WindowStyle.None;ResizeMode=home?ResizeMode.CanMinimize:ResizeMode.NoResize;
-            WindowStartupLocation=owner==null?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner;
-            WindowChrome.SetWindowChrome(this,new WindowChrome {
-                CaptionHeight=0,GlassFrameThickness=new Thickness(0),
-                ResizeBorderThickness=new Thickness(0),CornerRadius=new CornerRadius(0),UseAeroCaptionButtons=false });
+            FontWeight=FontWeights.Normal;SnapsToDevicePixels=true;UseLayoutRounding=true;
+            Foreground=Ui.B(Ui.Ink);Background=Brushes.Transparent;
+            WindowStyle=WindowStyle.None;AllowsTransparency=true;
+            ResizeMode=home?ResizeMode.CanMinimize:ResizeMode.NoResize;
+            WindowStartupLocation=owner==null?WindowStartupLocation.Manual:WindowStartupLocation.CenterOwner;
             ShowInTaskbar=home;
-            Width=Math.Min(w,SystemParameters.WorkArea.Width-20);
-            MaxHeight=Math.Max(300,SystemParameters.WorkArea.Height-18);
+            Width=Math.Min(w+16,SystemParameters.WorkArea.Width-20);
+            MaxHeight=Math.Max(240,SystemParameters.WorkArea.Height-18);
             SizeToContent=SizeToContent.Height;
+            Surface=new Grid {Background=home?Ui.B("#01000000"):Brushes.Transparent};
+            Content=Surface;
+            // Keep the shadow off the interactive visual tree to avoid re-blurring on cursor movement.
+            var shadow=new Border {CornerRadius=new CornerRadius(21),Background=Ui.B("#FAFAFC"),
+                IsHitTestVisible=false,Margin=new Thickness(9),
+                Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=9,ShadowDepth=2,
+                    Direction=270,Opacity=.23,Color=Color.FromRgb(23,28,41)}};
+            Surface.Children.Add(shadow);
             Layout=Ui.GridOf("*","Auto,*,Auto");
-            Content=new Border { Child=Layout, BorderBrush=Ui.B("#C8D3E2"),BorderThickness=new Thickness(1) };
-            TitleBar=Ui.Place(Ui.GridOf("Auto,*,Auto,Auto").Space(20,0,12,0),Layout);
-            TitleBar.Height=home?66:62;
+            var wash=new LinearGradientBrush(Color.FromRgb(253,253,255),Color.FromRgb(242,243,247),90);
+            wash.Freeze();
+            Surface.Children.Add(new Border {Child=Layout,CornerRadius=new CornerRadius(20),Background=wash,
+                Margin=new Thickness(8),BorderThickness=new Thickness(1),BorderBrush=Ui.B("#D9DBE1")});
+            TitleBar=Ui.Place(Ui.GridOf("*,Auto,*").Space(12,0,12,0),Layout);
+            TitleBar.Height=home?42:50;
             TitleBar.Background=Brushes.Transparent;
-            TitleBar.MouseLeftButtonDown+=(s,e)=>{if(e.ButtonState==MouseButtonState.Pressed) DragMove();};
-            if(home)Ui.Place(new Image { Source=Icon, Width=33,Height=33 },TitleBar);
-            Ui.Place(Ui.Txt(caption,home?21:19,Ui.Ink,true).Space(home?9:1),TitleBar,1);
-            Actions=Ui.Place(Ui.H().Space(0,0,10,0),TitleBar,2);
-            var sys=Ui.Place(Ui.H(),TitleBar,3);
-            if(home)sys.Children.Add(Ui.IconBtn("\uE921","最小化",()=>WindowState=WindowState.Minimized));
-            sys.Children.Add(Ui.IconBtn("\uE8BB","关闭",Close));
+            TitleBar.MouseLeftButtonDown+=(s,e)=>{if(e.ButtonState==MouseButtonState.Pressed)DragMove();};
+            var sys=Ui.Place(Ui.H(),TitleBar);
+            sys.HorizontalAlignment=HorizontalAlignment.Left;
+            sys.Children.Add(Traffic("#FF6059","\uE8BB","关闭",Close));
+            if(home) {
+                sys.Children.Add(Traffic("#FFBD44","\uE921","最小化",()=>WindowState=WindowState.Minimized));
+                zoomDot=Traffic("#28C840","\uE740","放大或恢复窗口",null);
+                sys.Children.Add(zoomDot);
+            }
+            var heading=Ui.Place(Ui.H(),TitleBar,1);
+            if(home)heading.Children.Add(new Image {Source=Icon,Width=19,Height=19,Margin=new Thickness(0,0,6,0)});
+            heading.Children.Add(Ui.Txt(caption,home?14.5:16,"#242426",true));
+            Actions=Ui.Place(Ui.H(),TitleBar,2);
+            Actions.HorizontalAlignment=HorizontalAlignment.Right;
             Body=Ui.Place(new Border(),Layout,0,1);
-            Footer=Ui.Place(new Border { BorderThickness=new Thickness(0,1,0,0), BorderBrush=Ui.B(Ui.Line) },Layout,0,2);
-            if(!home) KeyDown+=(s,e)=>{if(e.Key==Key.Escape && !e.Handled){e.Handled=true;Close();}};
+            Footer=Ui.Place(new Border(),Layout,0,2);
+            if(!home) {
+                KeyDown+=(s,e)=>{if(e.Key==Key.Escape && !e.Handled){e.Handled=true;Close();}};
+                var parent=owner as MenuWindow;
+                double ratio=parent==null?1:Math.Min(1.25,parent.ViewScale);
+                ratio=Math.Min(ratio,(SystemParameters.WorkArea.Width-38)/w);
+                Layout.LayoutTransform=new ScaleTransform(ratio,ratio);
+                Width=w*ratio+16;
+                Loaded+=(s,e)=>{
+                    if(!ShowActivated || owner==null)return;
+                    var screen=DesktopArea.Current(owner);
+                    double dpi=DesktopArea.Dpi(this);
+                    MaxHeight=Math.Max(160,screen.WorkingArea.Height/dpi-16);
+                    double fit=Math.Min(ratio,(screen.WorkingArea.Width/dpi-36)/w);
+                    if(fit<ratio) {Layout.LayoutTransform=new ScaleTransform(fit,fit);Width=w*fit+16;}
+                    UpdateLayout();
+                    DesktopArea.Place(this,screen,false,owner);
+                };
+            }
         }
         protected void Buttons(string okText,Action ok,string hint) {
-            var row=Ui.GridOf("*,Auto,Auto").Space(22,13,22,14);
+            var row=Ui.GridOf("*,Auto,Auto").Space(22,11,22,16);
             Ui.Place(Ui.Txt(hint,12.5,Ui.Quiet),row);
             Ui.Place(Ui.Btn("取消",Close).Space(8,0,8),row,1).MinWidth=80;
             Ui.Place(Ui.Btn(okText,ok,"primary"),row,2).MinWidth=90;

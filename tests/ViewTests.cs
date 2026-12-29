@@ -25,7 +25,7 @@ internal static class ViewTests {
         var bmp=new RenderTargetBitmap((int)element.ActualWidth*2,(int)element.ActualHeight*2,192,192,PixelFormats.Pbgra32);
         var background=new DrawingVisual();
         using(var dc=background.RenderOpen())
-            dc.DrawRectangle(Ui.B("#F7F9FC"),null,new Rect(0,0,element.ActualWidth,element.ActualHeight));
+            dc.DrawRectangle(Ui.B("#E4EAF3"),null,new Rect(0,0,element.ActualWidth,element.ActualHeight));
         bmp.Render(background);
         bmp.Render(element);
         var encoder=new PngBitmapEncoder();
@@ -106,6 +106,14 @@ internal static class ViewTests {
             Press(cancel,"取消");
         },false);
         Check(store.Load().Commands[1].Name=="改名 乙","cancel edit retains saved name");
+        var direct=new Editor(owner,lib,new Entry {Kind="run",Target="notepad \"文档 A.txt\""},-1,folder,store.Save);
+        InDialog(direct,()=>{
+            Check(Field<TextBox>(direct,"target").Text=="notepad \"文档 A.txt\"","run input retained when saving as a shortcut");
+            Field<TextBox>(direct,"name").Text="文本编辑器";
+            Press(direct,"保存");
+        },true);
+        var saved=store.Load().Commands.Last();
+        Check(saved.Kind=="run" && saved.Target=="notepad \"文档 A.txt\"" && saved.Confirm && !saved.Admin,"named run command persists with confirmation and normal permissions");
         var groups=new Groups(owner,lib,store.Save);
         InDialog(groups,()=>{
             Field<TextBox>(groups,"input").Text="新增分类";
@@ -119,6 +127,42 @@ internal static class ViewTests {
         },false);
         Check(!File.Exists(Path.Combine(folder,"should-not-exist.txt")),"cancelled preview has no execution effect");
     }
+    static void VerifyLayout(MenuWindow win,string seed,string outPath) {
+        var menu=Field<WindowLayout>(win,"layout");
+        double w=win.Width,h=win.Height;
+        Check(win.AllowsTransparency && w<=485 && h<=423,"compact window including shadow");
+        Check(Find<System.Windows.Controls.Primitives.Thumb>(win).Count(b=>b.Parent is Grid && b.Opacity==0)>=8,"resize handles on four edges and corners");
+        menu.Zoom(-100);Settle(win);
+        Check(menu.Percent==80 && win.Width<w && win.Height<h,"smaller proportional zoom and lower limit");
+        Check(Field<TextBox>(win,"query").ActualWidth>300 && Field<Button>(win,"direct").ActualWidth>=55,"input and run controls at smallest zoom");
+        menu.Zoom(100);Settle(win);
+        Check(menu.Percent==150 && win.ActualWidth<=SystemParameters.WorkArea.Width && win.ActualHeight<=SystemParameters.WorkArea.Height,"upper zoom limit inside work area");
+        menu.Reset();Settle(win);
+        Check(menu.Percent==100 && Math.Abs(win.Width-w)<1 && Math.Abs(win.Height-h)<1,"one click reset");
+        var loc=DesktopArea.Fit(new Rect(-1600,70,1600,880),484,242,-1600,950);
+        Check(loc.Left==-1600 && loc.Bottom==950,"bottom left on monitor with negative origin and top toolbar");
+        var clamped=DesktopArea.Fit(new Rect(42,0,1240,690),484,242,1250,780);
+        Check(clamped.Right==1282 && clamped.Bottom==690,"clamp to work area after resize");
+        var little=DesktopArea.Fit(new Rect(0,0,360,212),484,242,0,212);
+        Check(little.Width==360 && little.Height==212,"extremely small desktop bounds");
+        string settings=Path.Combine(seed,"preferences-test.json");
+        var p=new WindowPrefs{Width=409,Height=271,Zoom=90};
+        Check(p.Write(settings) && WindowPrefs.Read(settings).Zoom==90 && WindowPrefs.Read(settings).Width==409,"size and zoom survive reopen");
+        p.Zoom=110;
+        Check(p.Write(settings) && WindowPrefs.Read(settings).Height==271 && WindowPrefs.Read(settings).Zoom==110,"replace previous dimensions");
+        string json=File.ReadAllText(settings);
+        Check(!json.Contains("command") && !json.Contains("query") && !json.Contains("Target") && json.Length<100,"only size preferences persisted");
+        File.WriteAllText(settings,"bad preferences");
+        Check(WindowPrefs.Read(settings).Zoom==100 && File.ReadAllText(settings)=="bad preferences","corrupt settings ignored without changing the file");
+        p.Width=-400;p.Zoom=888;p.Write(settings);
+        Check(WindowPrefs.Read(settings).Width==468,"out of range dimensions ignored");
+        var script=RunLine.Plan("notepad \"test.txt\"");
+        var raw=new Preview(win,new Entry{Name="直接运行",Kind="run",Target="notepad",Admin=true},script);
+        InDialog(raw,()=>{
+            Check(Find<TextBlock>(raw).Any(t=>t.Text.Contains("管理员")),"elevated launch has a dedicated confirmation");
+            Press(raw,"取消");
+        },false);
+    }
     static void Verify(string seed,string outPath) {
         var store=new Store(seed);var model=store.Load();
         model.Groups.Add("常用工具");
@@ -131,8 +175,13 @@ internal static class ViewTests {
         Check(list.Items.Count==4 && ((Entry)list.SelectedItem).Pin,"preset selected");
         Check(win.ActualWidth<=SystemParameters.WorkArea.Width && win.ActualHeight<=SystemParameters.WorkArea.Height,"fits desktop");
         Paint((FrameworkElement)win.Content,Path.Combine(outPath,"preview.png"));
+        VerifyLayout(win,seed,outPath);
+        Check(!Field<Button>(win,"direct").IsEnabled,"empty input cannot run a direct launch");
         q.Text="iPad 连接";Settle(win);
-        Check(list.Items.Count==1 && ((Entry)list.SelectedItem).Name.Contains("USB"),"search across name");
+        Check(list.Items.Count==1 && ((Entry)list.Items[0]).Name.Contains("USB") && list.SelectedIndex==-1,"search across name");
+        Check(Field<Button>(win,"direct").IsEnabled && MenuWindow.WantsInput(q.Text,list.SelectedIndex),"typed command takes priority over a matching saved entry");
+        list.SelectedIndex=0;
+        Check(!MenuWindow.WantsInput(q.Text,list.SelectedIndex),"explicit selection takes precedence");
         q.Text="无结果";Settle(win);
         Check(list.Items.Count==0 && list.SelectedItem==null && Field<StackPanel>(win,"empty").IsVisible,"no matches cannot run stale selection");
         q.Text="";Settle(win);
@@ -147,17 +196,18 @@ internal static class ViewTests {
         for(int i=0;i<1000;i++)model.Commands.Add(new Entry {Name="Item "+i,Kind="file",Target="dummy.txt"});
         q.Text="Item";Settle(win);
         Check(list.Items.Count==1000,"1000 synthetic items");
+        Paint((FrameworkElement)win.Content,Path.Combine(outPath,"longlist.png"));
         foreach(int i in new[]{0,1,20,500,999,10,952,0})Visit(win,list,i);
         Check(Enumerable.Range(0,list.Items.Count).Count(i=>list.ItemContainerGenerator.ContainerFromIndex(i)!=null)<24,"bounded number of visual rows");
         for(int j=0;j<16;j++){q.Text="Item 9";Settle(win);q.Text="Item";Settle(win);}
         Visit(win,list,901);
         q.Text="Item 999";Settle(win);
-        Check(list.Items.Count==1 && ((Entry)list.SelectedItem).Name=="Item 999","selection reset after filtering");
+        Check(list.Items.Count==1 && ((Entry)list.Items[0]).Name=="Item 999" && list.SelectedIndex==-1,"selection reset after filtering");
         var editor=new Editor(win,model.Copy(),new Entry(),-1,store.Root,lib=>{throw new Exception("editor must not write");}){
             WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=2,ShowActivated=false,ShowInTaskbar=false};
         editor.Show();Settle(editor);
         var choices=Field<Button[]>(editor,"modes");
-        Check(choices.Length==6 && Field<CheckBox>(editor,"confirm").IsChecked==true && Field<CheckBox>(editor,"admin").IsChecked==false,"six modes, normal user by default");
+        Check(choices.Length==7 && Field<CheckBox>(editor,"confirm").IsChecked==true && Field<CheckBox>(editor,"admin").IsChecked==false,"seven modes, normal user by default");
         for(int i=0;i<choices.Length;i++){
             choices[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(editor);
             Check((i!=1 && i!=2)==Field<CheckBox>(editor,"admin").IsVisible &&

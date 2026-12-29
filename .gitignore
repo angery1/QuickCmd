@@ -12,5 +12,6 @@
 *.log
 commands.json
 commands.bak.json
+window.json
 *.local.*
 .env

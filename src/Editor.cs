@@ -12,7 +12,7 @@ namespace QuickCmd {
     sealed class Editor:Sheet {
         readonly TextBox name, target,args, note, work;
         readonly ComboBox group;
-        readonly Button[] modes=new Button[6];
+        readonly Button[] modes=new Button[7];
         int selectedType;
         readonly CheckBox pin,confirm,admin,keep;
         readonly Button browse;
@@ -25,13 +25,13 @@ namespace QuickCmd {
         public string SavedName {get;private set;}
         string Current { get { return Labels.Kinds[selectedType]; } }
         static CheckBox Check(string text,bool val) {
-            return new CheckBox { Content=text,IsChecked=val,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,3,18,5) };
+            return new CheckBox { Content=text,IsChecked=val,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,3,11,5) };
         }
         public Editor(Window owner,Library library,Entry draft,int index, string root,Action<Library> save)
-            :base(owner,index<0?"新建命令":"编辑命令",600) {
+            :base(owner,index<0?"新建命令":"编辑命令",544) {
             this.library=library;this.index=index;this.root=root;commit=save;
             var panel=new StackPanel().Space(22,1,22,6);Scrolled(panel);
-            var first=Ui.GridOf("3*,2*").Space(0,0,0,14);panel.Children.Add(first);
+            var first=Ui.GridOf("3*,2*").Space(0,0,0,11);panel.Children.Add(first);
             name=Ui.Input("命令名称",draft.Name,72);group=Ui.Combo("分类，可直接输入新名称");
             group.IsEditable=true;group.IsTextSearchEnabled=false;
             group.Items.Add(Labels.Other);foreach(var g in library.Groups)group.Items.Add(g);
@@ -39,23 +39,29 @@ namespace QuickCmd {
             Ui.Place(Ui.Field("命令名称",name).Space(0,0,12),first);
             Ui.Place(Ui.Field("分类 · 可输入新名称",group),first,1);
             selectedType=Array.IndexOf(Labels.Kinds,draft.Kind);
-            var kinds=Ui.GridOf("*,*,*","Auto,Auto");
-            string[] glyphs={"\uE8A5","\uE8B7","\uE774","\uE756","\uE943","\uE943"};
+            var kinds=Ui.GridOf("*,*,*,*,*,*,*,*,*,*,*,*","Auto,Auto");
+            string[] captions={"程序或文件","文件夹","网址","CMD 命令","PowerShell","Python","直接运行"};
+            string[] glyphs={"\uE8A5","\uE8B7","\uE774","\uE756","\uE943","\uE943","\uE768"};
             for(int i=0;i<modes.Length;i++){
                 int id=i;
-                var b=Ui.Btn(Labels.Names[i],()=>{
+                var b=Ui.Btn(captions[i],()=>{
                     if(selectedType==id)return;
                     selectedType=id;keep.IsChecked=Current=="cmd"||Current=="ps"||Current=="python";
                     Update();
                 },null,glyphs[id]);
-                b.Margin=new Thickness(i%3==0?0:4,i<3?0:7,i%3==2?0:4,0);
-                b.Height=34;b.Padding=new Thickness(4,2,4,2);
-                modes[id]=Ui.Place(b,kinds,i%3,i/3);
+                if(i==1)b.Content=Ui.H(Ui.Folder(Ui.Quiet).Space(0,0,6,0),Ui.Txt("文件夹",13));
+                int pos=i==6?0:i+1;
+                int col=pos<4?pos*3:(pos-4)*4;
+                int span=pos<4?3:4;
+                b.Margin=new Thickness(col==0?0:3,pos<4?0:6,col+span==12?0:3,0);
+                b.MinHeight=30;b.Height=32;b.Padding=new Thickness(2,1,2,1);b.FontSize=13;
+                modes[id]=Ui.Place(b,kinds,col,pos<4?0:1);
+                Grid.SetColumnSpan(b,span);
             }
-            panel.Children.Add(Ui.Field("运行方式",kinds).Space(0,0,0,14));
+            panel.Children.Add(Ui.Field("运行方式",kinds).Space(0,0,0,11));
             targetLabel=Ui.Label("文件路径");panel.Children.Add(targetLabel);
             var path=Ui.GridOf("*,Auto");panel.Children.Add(path);
-            target=Ui.Place(Ui.Input("目标或命令",draft.Target,7200),path);
+            target=Ui.Place(Ui.Input("目标或命令",draft.Target,RunLine.MaxLength),path);
             browse=Ui.Place(Ui.Btn("浏览",()=>Pick(target,Current=="folder")).Space(8),path,1);browse.Height=36;
             help=Ui.Txt("",12.5,Ui.Quiet).Space(0,6,0,0);help.TextWrapping=TextWrapping.Wrap;panel.Children.Add(help);
             args=Ui.Input("参数",draft.Arguments,4096);
@@ -87,27 +93,28 @@ namespace QuickCmd {
         void Update() {
             for(int i=0;i<modes.Length;i++){
                 bool on=i==selectedType;
-                modes[i].Background=Ui.B(on?"#EAF2FF":"#FFFFFF");
-                modes[i].Foreground=Ui.B(on?"#174CB4":Ui.Quiet);
-                modes[i].BorderBrush=Ui.B(on?"#6D99EA":"#D8E0EB");
+                modes[i].Background=Ui.B(on?"#E9F3FF":"#FFFFFF");
+                modes[i].Foreground=Ui.B(on?"#0065CA":Ui.Quiet);
+                modes[i].BorderBrush=Ui.B(on?"#82B6FF":"#D8E0EB");
                 modes[i].FontWeight=on?FontWeights.SemiBold:FontWeights.Normal;
             }
             string k=Current;
             bool file=k=="file"||k=="python", folder=k=="folder",shell=k=="cmd"||k=="ps";
-            bool executable=file||shell;
-            browse.Visible(file||folder);arguments.Visible(file);working.Visible(executable);
+            bool executable=file||shell||k=="run";
+            browse.Visible(file||folder);arguments.Visible(file);working.Visible(file||shell);
             admin.Visible(executable);if(executable && admin.IsChecked==true)confirm.IsChecked=true;
             confirm.IsEnabled=!(executable&&admin.IsChecked==true);
             bool console=shell||k=="python" || (file && new[]{".bat",".cmd",".ps1",".py"}.Any(ext=>target.Text.Trim(' ','"').EndsWith(ext,StringComparison.OrdinalIgnoreCase)));
             keep.Visible(console);
-            string[] titles={"文件路径","文件夹路径","网址","CMD 命令","PowerShell 命令","Python 脚本路径"};
+            string[] titles={"文件路径","文件夹路径","网址","CMD 命令","PowerShell 命令","Python 脚本路径","运行内容"};
             string[] hints={
                 "支持应用、文件、快捷方式及脚本。相对路径从 QuickCmd 所在文件夹开始。",
                 "可以填写完整路径、相对路径或 %USERPROFILE% 等环境变量。",
                 "请输入完整的 http:// 或 https:// 地址，运行时使用默认浏览器。",
                 "填写单行命令，如 ipconfig /all。多行命令可保存为 .cmd 文件。",
                 "填写单行命令，如 Get-Process。使用 Windows PowerShell，无需填写程序名。",
-                "选择 .py 文件。运行时使用本机 PATH 中的 Python。"
+                "选择 .py 文件。运行时使用本机 PATH 中的 Python。",
+                "像 Win + R 一样输入程序和参数，例如 notepad、cmd /k echo Hello 或 %TEMP%。"
             };
             targetLabel.Text=titles[selectedType];help.Text=hints[selectedType];
             target.MinHeight=shell?66:36;
@@ -140,8 +147,8 @@ namespace QuickCmd {
                     Admin=admin.Visibility==Visibility.Visible && admin.IsChecked==true,
                     KeepOpen=keep.Visibility==Visibility.Visible && keep.IsChecked==true };
                 e.Name=Labels.OneLine(e.Name,"命令名称",72,false);
-                string address=Labels.OneLine(target.Text,targetLabel.Text,e.IsShell?7200:2048,false);
-                e.Target=(e.IsShell||Current=="url")?address:Runner.CleanPath(address);
+                string address=Labels.OneLine(target.Text,targetLabel.Text,Current=="run"?RunLine.MaxLength:e.IsShell?7200:2048,false);
+                e.Target=(e.IsShell||Current=="url"||Current=="run")?address:Runner.CleanPath(address);
                 if(working.Visibility==Visibility.Visible)e.Directory=Runner.CleanPath(work.Text);
                 if(arguments.Visibility==Visibility.Visible)e.Arguments=args.Text.Trim();
                 var copy=library.Copy();

@@ -50,8 +50,8 @@ namespace QuickCmd {
         }
     }
     static class Labels {
-        public static readonly string[] Kinds = { "file", "folder", "url", "cmd", "ps", "python" };
-        public static readonly string[] Names = { "程序、文件或脚本", "文件夹", "网址", "CMD 命令", "PowerShell 命令", "Python 脚本" };
+        public static readonly string[] Kinds = { "file", "folder", "url", "cmd", "ps", "python", "run" };
+        public static readonly string[] Names = { "程序、文件或脚本", "文件夹", "网址", "CMD 命令", "PowerShell 命令", "Python 脚本", "直接运行" };
         public static string Type(string k) {
             var i = Array.IndexOf(Kinds, k);
             return i == -1 ? "未知" : Names[i];
@@ -99,9 +99,10 @@ namespace QuickCmd {
                 e.Arguments=Labels.OneLine(e.Arguments,"参数",4096,true);
                 e.Directory=Labels.OneLine(e.Directory,"工作目录",2048,true);
                 e.Note=Labels.OneLine(e.Note,"备注",240,true);
-                e.Target=Labels.OneLine(e.Target,e.IsShell?"命令":"目标",e.IsShell?7200:2048,false);
+                e.Target=Labels.OneLine(e.Target,e.IsShell?"命令":"目标",e.Kind=="run"?RunLine.MaxLength:e.IsShell?7200:2048,false);
                 if(e.Kind=="url") Runner.Url(e.Target);
                 if((e.Kind=="folder" || e.Kind=="url") && (e.Admin || e.Arguments!="")) throw new InvalidDataException("文件夹和网址不支持管理员模式或额外参数。");
+                if(e.Kind=="run" && (e.Arguments!="" || e.Directory!="" || e.KeepOpen))throw new InvalidDataException("请把直接运行的程序和参数写在同一行。");
                 if(e.Admin) e.Confirm=true;
             }
         }
@@ -125,7 +126,7 @@ namespace QuickCmd {
                 if(!c.Pin && (group==null || c.Group==group) && c.Matches(words))yield return c;
         }
     }
-    // Configuration is the only data the menu writes. Edits use a new model and are committed atomically.
+    // Command library edits use a new model and are committed atomically.
     sealed class Store {
         public readonly string Root;
         public readonly string Config;
@@ -239,6 +240,7 @@ namespace QuickCmd {
             throw new FileNotFoundException("找不到 Python。可以改用程序类型，直接指定 python.exe 并将脚本路径填入参数。");
         }
         public static ProcessStartInfo Plan(string baseDir,Entry entry) {
+            if(entry.Kind=="run")return RunLine.Plan(entry.Target,entry.Admin);
             var c=entry.Copy();
             string sys=Environment.SystemDirectory;
             string ps=Path.Combine(sys,@"WindowsPowerShell\v1.0\powershell.exe");
