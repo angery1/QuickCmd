@@ -15,8 +15,8 @@ using System.Diagnostics;
 [assembly: AssemblyTitle("QuickCmd")]
 [assembly: AssemblyProduct("QuickCmd")]
 [assembly: AssemblyDescription("本地快捷命令菜单")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 namespace QuickCmd {
     internal static class Display {
         public static void Configure() {
@@ -91,7 +91,7 @@ namespace QuickCmd {
         public static FrameworkElement Folder(string ink) {
             return new System.Windows.Shapes.Path {
                 Data=Geometry.Parse("M 1.5,5 Q 1.5,3 3.5,3 L 7.4,3 L 9.6,5.4 H 16.5 Q 18.5,5.4 18.5,7.4 V 15 Q 18.5,17 16.5,17 H 3.5 Q 1.5,17 1.5,15 Z M 2,8 H 18"),
-                Width=18,Height=15,Stretch=Stretch.Fill,Stroke=B(ink),StrokeThickness=1.45,
+                Width=15,Height=13,Stretch=Stretch.Fill,Stroke=B(ink),StrokeThickness=1.3,
                 StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
             };
         }
@@ -102,25 +102,25 @@ namespace QuickCmd {
             var b=new Button();
             if(style!=null)b.Style=(Style)Application.Current.FindResource(style);
             if(glyph!=null) {
-                var icon=Glyph(glyph,caption==""?16:14);
-                b.Content=caption==""?(object)icon:H(icon.Space(0,0,7,0),new TextBlock { Text=caption,VerticalAlignment=VerticalAlignment.Center });
+                var icon=Glyph(glyph,13);
+                b.Content=caption==""?(object)icon:H(icon.Space(0,0,4,0),new TextBlock { Text=caption,VerticalAlignment=VerticalAlignment.Center });
             } else b.Content=caption;
             AutomationProperties.SetName(b,caption);
             if(act!=null)b.Click+=(s,e)=>act();
             return b;
         }
         public static Button IconBtn(string glyph,string name,Action act) {
-            var b=Btn("",act,"clear",glyph).Tip(name); b.Width=29;b.Height=29;b.MinHeight=26;b.Padding=new Thickness(0);return b;
+            var b=Btn("",act,"clear",glyph).Tip(name); b.Width=23;b.Height=24;b.MinHeight=22;b.Padding=new Thickness(0);return b;
         }
         public static TextBox Input(string name,string text="",int max=2048) {
             var t=new TextBox { Text=text??"",MaxLength=max };
             AutomationProperties.SetName(t,name);return t;
         }
         public static ComboBox Combo(string label) {
-            var b=new ComboBox { MinHeight=36 };AutomationProperties.SetName(b,label);return b;
+            var b=new ComboBox { MinHeight=29 };AutomationProperties.SetName(b,label);return b;
         }
         public static Border Rule() {return new Border { Height=1,Background=B(Line) };}
-        public static TextBlock Label(string s) {return Txt(s,13.5,Ink,true).Space(0,0,0,6);}
+        public static TextBlock Label(string s) {return Txt(s,12,Ink,true).Space(0,0,0,4);}
         public static StackPanel Field(string label, FrameworkElement control) {
             var p=new StackPanel(); p.Children.Add(Label(label));p.Children.Add(control);return p;
         }
@@ -160,7 +160,7 @@ namespace QuickCmd {
             if(owner!=null)Owner=owner;
             Title=home?"QuickCmd":caption+" · QuickCmd";Icon=Ui.AppIcon();
             FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI");
-            FontSize=14;
+            FontSize=12.5;
             TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
             FontWeight=FontWeights.Normal;SnapsToDevicePixels=true;UseLayoutRounding=true;
             Foreground=Ui.B(Ui.Ink);Background=Brushes.Transparent;
@@ -174,7 +174,7 @@ namespace QuickCmd {
             Surface=new Grid {Background=home?Ui.B("#01000000"):Brushes.Transparent};
             Content=Surface;
             // Keep the shadow off the interactive visual tree to avoid re-blurring on cursor movement.
-            var shadow=new Border {CornerRadius=new CornerRadius(21),Background=Ui.B("#FAFAFC"),
+            var shadow=new Border {CornerRadius=new CornerRadius(16),Background=Ui.B("#FAFAFC"),
                 IsHitTestVisible=false,Margin=new Thickness(9),
                 Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=9,ShadowDepth=2,
                     Direction=270,Opacity=.23,Color=Color.FromRgb(23,28,41)}};
@@ -182,10 +182,10 @@ namespace QuickCmd {
             Layout=Ui.GridOf("*","Auto,*,Auto");
             var wash=new LinearGradientBrush(Color.FromRgb(253,253,255),Color.FromRgb(242,243,247),90);
             wash.Freeze();
-            Surface.Children.Add(new Border {Child=Layout,CornerRadius=new CornerRadius(20),Background=wash,
+            Surface.Children.Add(new Border {Child=Layout,CornerRadius=new CornerRadius(15),Background=wash,
                 Margin=new Thickness(8),BorderThickness=new Thickness(1),BorderBrush=Ui.B("#D9DBE1")});
-            TitleBar=Ui.Place(Ui.GridOf("*,Auto,*").Space(12,0,12,0),Layout);
-            TitleBar.Height=home?42:50;
+            TitleBar=Ui.Place(Ui.GridOf("*,Auto,*").Space(9,0,9,0),Layout);
+            TitleBar.Height=home?32:37;
             TitleBar.Background=Brushes.Transparent;
             TitleBar.MouseLeftButtonDown+=(s,e)=>{if(e.ButtonState==MouseButtonState.Pressed)DragMove();};
             var sys=Ui.Place(Ui.H(),TitleBar);
@@ -197,8 +197,8 @@ namespace QuickCmd {
                 sys.Children.Add(zoomDot);
             }
             var heading=Ui.Place(Ui.H(),TitleBar,1);
-            if(home)heading.Children.Add(new Image {Source=Icon,Width=19,Height=19,Margin=new Thickness(0,0,6,0)});
-            heading.Children.Add(Ui.Txt(caption,home?14.5:16,"#242426",true));
+            if(home)heading.Children.Add(new Image {Source=Icon,Width=15,Height=15,Margin=new Thickness(0,0,5,0)});
+            heading.Children.Add(Ui.Txt(caption,home?12.5:14,"#242426",true));
             Actions=Ui.Place(Ui.H(),TitleBar,2);
             Actions.HorizontalAlignment=HorizontalAlignment.Right;
             Body=Ui.Place(new Border(),Layout,0,1);
@@ -223,10 +223,10 @@ namespace QuickCmd {
             }
         }
         protected void Buttons(string okText,Action ok,string hint) {
-            var row=Ui.GridOf("*,Auto,Auto").Space(22,11,22,16);
-            Ui.Place(Ui.Txt(hint,12.5,Ui.Quiet),row);
-            Ui.Place(Ui.Btn("取消",Close).Space(8,0,8),row,1).MinWidth=80;
-            Ui.Place(Ui.Btn(okText,ok,"primary"),row,2).MinWidth=90;
+            var row=Ui.GridOf("*,Auto,Auto").Space(15,6,15,12);
+            Ui.Place(Ui.Txt(hint,11,Ui.Quiet),row);
+            Ui.Place(Ui.Btn("取消",Close).Space(8,0,8),row,1).MinWidth=60;
+            Ui.Place(Ui.Btn(okText,ok,"primary"),row,2).MinWidth=68;
             Footer.Child=row;
         }
         protected void Scrolled(UIElement p) {

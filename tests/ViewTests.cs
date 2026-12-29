@@ -82,7 +82,7 @@ internal static class ViewTests {
             Check(Field<TextBlock>(create,"alert").IsVisible && store.Load().Commands.Count==1,"empty editor stays open, no write");
             Field<TextBox>(create,"name").Text="测试 甲";
             Field<ComboBox>(create,"group").Text="分组甲";
-            Field<Button[]>(create,"modes")[3].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Field<ComboBox>(create,"modes").SelectedIndex=3;
             Field<TextBox>(create,"target").Text="echo hello>should-not-exist.txt";
             Press(create,"保存");
         },true);
@@ -130,11 +130,11 @@ internal static class ViewTests {
     static void VerifyLayout(MenuWindow win,string seed,string outPath) {
         var menu=Field<WindowLayout>(win,"layout");
         double w=win.Width,h=win.Height;
-        Check(win.AllowsTransparency && w<=485 && h<=423,"compact window including shadow");
+        Check(win.AllowsTransparency && w<=369 && h<=305,"compact window including shadow");
         Check(Find<System.Windows.Controls.Primitives.Thumb>(win).Count(b=>b.Parent is Grid && b.Opacity==0)>=8,"resize handles on four edges and corners");
         menu.Zoom(-100);Settle(win);
         Check(menu.Percent==80 && win.Width<w && win.Height<h,"smaller proportional zoom and lower limit");
-        Check(Field<TextBox>(win,"query").ActualWidth>300 && Field<Button>(win,"direct").ActualWidth>=55,"input and run controls at smallest zoom");
+        Check(Field<TextBox>(win,"query").ActualWidth>300 && Field<Button>(win,"direct").ActualWidth>=43,"input and run controls at smallest zoom");
         menu.Zoom(100);Settle(win);
         Check(menu.Percent==150 && win.ActualWidth<=SystemParameters.WorkArea.Width && win.ActualHeight<=SystemParameters.WorkArea.Height,"upper zoom limit inside work area");
         menu.Reset();Settle(win);
@@ -155,7 +155,7 @@ internal static class ViewTests {
         File.WriteAllText(settings,"bad preferences");
         Check(WindowPrefs.Read(settings).Zoom==100 && File.ReadAllText(settings)=="bad preferences","corrupt settings ignored without changing the file");
         p.Width=-400;p.Zoom=888;p.Write(settings);
-        Check(WindowPrefs.Read(settings).Width==468,"out of range dimensions ignored");
+        Check(WindowPrefs.Read(settings).Width==352,"out of range dimensions ignored");
         var script=RunLine.Plan("notepad \"test.txt\"");
         var raw=new Preview(win,new Entry{Name="直接运行",Kind="run",Target="notepad",Admin=true},script);
         InDialog(raw,()=>{
@@ -165,6 +165,19 @@ internal static class ViewTests {
     }
     static void Verify(string seed,string outPath) {
         var store=new Store(seed);var model=store.Load();
+        var compact=new MenuWindow(store,model){WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=1,ShowActivated=false,ShowInTaskbar=false};
+        compact.Show();Settle(compact);
+        Check(compact.Width<=369 && compact.Height<=167,"compact one-item size");
+        Paint((FrameworkElement)compact.Content,Path.Combine(outPath,"compact.png"));
+        Field<TextBox>(compact,"query").Text="notepad";Settle(compact);
+        Paint((FrameworkElement)compact.Content,Path.Combine(outPath,"typed.png"));
+        var compactLayout=Field<WindowLayout>(compact,"layout");
+        Check(Field<TextBox>(compact,"query").ActualHeight<=35 && Field<TextBox>(compact,"query").FontSize<=13,"compact direct input");
+        Check(Field<StackPanel>(compact,"empty").ActualHeight<=Field<Grid>(compact,"results").ActualHeight+1,"empty action fits the one-row viewport");
+        compactLayout.Zoom(-20);Settle(compact);
+        Check(compact.Width<=300 && compact.Height<=137,"single entry fits at 80 percent");
+        compactLayout.Reset();Settle(compact);
+        compact.Close();
         model.Groups.Add("常用工具");
         model.Commands.Add(new Entry {Name="打开下载文件夹",Kind="folder",Group="常用工具",Target=@"%USERPROFILE%\Downloads"});
         model.Commands.Add(new Entry {Name="查看网络配置",Kind="cmd",Group="系统维护",Target="ipconfig /all",KeepOpen=true});
@@ -185,19 +198,33 @@ internal static class ViewTests {
         q.Text="无结果";Settle(win);
         Check(list.Items.Count==0 && list.SelectedItem==null && Field<StackPanel>(win,"empty").IsVisible,"no matches cannot run stale selection");
         q.Text="";Settle(win);
-        var filter=Field<ComboBox>(win,"filter");
-        filter.SelectedIndex=2;Settle(win);
+        Action<string> chooseFilter=caption=>{
+            var choice=win.FilterOptions().Items.OfType<MenuItem>().Single(mi=>
+                System.Windows.Automation.AutomationProperties.GetName(mi)==caption);
+            choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Settle(win);
+        };
+        chooseFilter("常用工具");
         Check(list.Items.Count==2 && list.Items.Cast<Entry>().All(e=>e.Group=="常用工具"),"category filter");
-        filter.SelectedIndex=0;
-        Field<Button>(win,"pinned").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(win);
+        chooseFilter("只看置顶");
+        Check(list.Items.Count==0 && Field<StackPanel>(win,"empty").IsVisible,"combine category and pin filter");
+        chooseFilter("全部分类");
         Check(list.Items.Count==1,"pinned only");
-        Field<Button>(win,"all").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(win);
+        chooseFilter("全部命令");
         Check(list.Items.Count==4,"all after pinned");
         for(int i=0;i<1000;i++)model.Commands.Add(new Entry {Name="Item "+i,Kind="file",Target="dummy.txt"});
         q.Text="Item";Settle(win);
         Check(list.Items.Count==1000,"1000 synthetic items");
         Paint((FrameworkElement)win.Content,Path.Combine(outPath,"longlist.png"));
         foreach(int i in new[]{0,1,20,500,999,10,952,0})Visit(win,list,i);
+        var layout=Field<WindowLayout>(win,"layout");
+        foreach(var zoom in new[]{80,90,100,110,120,130,140,150}){
+            layout.Zoom(zoom-layout.Percent);
+            Settle(win);
+            Visit(win,list,999);Visit(win,list,0);
+            Check(layout.Percent==zoom && win.ActualHeight<=SystemParameters.WorkArea.Height,"scroll and fit at "+zoom+" percent");
+        }
+        layout.Reset();Settle(win);
         Check(Enumerable.Range(0,list.Items.Count).Count(i=>list.ItemContainerGenerator.ContainerFromIndex(i)!=null)<24,"bounded number of visual rows");
         for(int j=0;j<16;j++){q.Text="Item 9";Settle(win);q.Text="Item";Settle(win);}
         Visit(win,list,901);
@@ -206,10 +233,15 @@ internal static class ViewTests {
         var editor=new Editor(win,model.Copy(),new Entry(),-1,store.Root,lib=>{throw new Exception("editor must not write");}){
             WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=2,ShowActivated=false,ShowInTaskbar=false};
         editor.Show();Settle(editor);
-        var choices=Field<Button[]>(editor,"modes");
-        Check(choices.Length==7 && Field<CheckBox>(editor,"confirm").IsChecked==true && Field<CheckBox>(editor,"admin").IsChecked==false,"seven modes, normal user by default");
-        for(int i=0;i<choices.Length;i++){
-            choices[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(editor);
+        var choices=Field<ComboBox>(editor,"modes");
+        Paint((FrameworkElement)editor.Content,Path.Combine(outPath,"edit-file.png"));
+        Check(choices.Items.Count==7 && Field<CheckBox>(editor,"confirm").IsChecked==true && Field<CheckBox>(editor,"admin").IsChecked==false,"seven modes, normal user by default");
+        for(int i=0;i<choices.Items.Count;i++){
+            choices.SelectedIndex=i;Settle(editor);
+            if(i==6) {
+                Paint((FrameworkElement)editor.Content,Path.Combine(outPath,"edit-run.png"));
+                Check(editor.ActualWidth<=447 && editor.ActualHeight<=356,"direct editor fits compact sheet");
+            }
             Check((i!=1 && i!=2)==Field<CheckBox>(editor,"admin").IsVisible &&
                 (i==0 || i==5)==Field<FrameworkElement>(editor,"arguments").IsVisible &&
                 (i==0 || i==1 || i==5)==Field<Button>(editor,"browse").IsVisible,

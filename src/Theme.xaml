@@ -5,14 +5,14 @@
   <SolidColorBrush x:Key="quiet" Color="#62636B"/>
   <SolidColorBrush x:Key="accent" Color="#0879F9"/>
   <Style x:Key="traffic" TargetType="Button">
-    <Setter Property="Height" Value="26"/><Setter Property="Width" Value="21"/>
+    <Setter Property="Height" Value="22"/><Setter Property="Width" Value="18"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Grid Background="Transparent">
-            <Ellipse x:Name="dot" Width="13" Height="13" Fill="{TemplateBinding Background}" Stroke="#17000000" StrokeThickness="1"/>
-            <TextBlock x:Name="glyph" FontFamily="Segoe MDL2 Assets" FontSize="8" FontWeight="Bold" Opacity="0" Foreground="#BC19191C"
+            <Ellipse x:Name="dot" Width="11" Height="11" Fill="{TemplateBinding Background}" Stroke="#17000000" StrokeThickness="1"/>
+            <TextBlock x:Name="glyph" FontFamily="Segoe MDL2 Assets" FontSize="7" FontWeight="Bold" Opacity="0" Foreground="#BC19191C"
                        Text="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
           </Grid>
           <ControlTemplate.Triggers>
@@ -33,17 +33,17 @@
   <Style TargetType="Button">
     <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{StaticResource ink}"/>
     <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="{StaticResource edge}"/>
-    <Setter Property="BorderThickness" Value="1"/><Setter Property="MinHeight" Value="32"/>
-    <Setter Property="FontSize" Value="14"/><Setter Property="Padding" Value="12,5"/>
+    <Setter Property="BorderThickness" Value="1"/><Setter Property="MinHeight" Value="28"/>
+    <Setter Property="FontSize" Value="12.5"/><Setter Property="Padding" Value="10,3"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Grid>
-            <Border x:Name="face" Background="{TemplateBinding Background}" CornerRadius="10" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+            <Border x:Name="face" Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
             </Border>
-            <Border x:Name="over" CornerRadius="10" IsHitTestVisible="False"/>
-            <Border x:Name="ring" CornerRadius="10" BorderThickness="2" IsHitTestVisible="False"/>
+            <Border x:Name="over" CornerRadius="8" IsHitTestVisible="False"/>
+            <Border x:Name="ring" CornerRadius="8" BorderThickness="2" IsHitTestVisible="False"/>
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="over" Property="Background" Value="#1224519D"/></Trigger>
@@ -61,19 +61,19 @@
   </Style>
   <Style x:Key="primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="{StaticResource accent}"/><Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="16,6"/>
+    <Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="13,4"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style TargetType="TextBox">
     <Setter Property="Foreground" Value="{StaticResource ink}"/>
     <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DADDE4"/>
-    <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="10,5"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="MinHeight" Value="36"/>
-    <Setter Property="FontSize" Value="14.5"/><Setter Property="CaretBrush" Value="{StaticResource accent}"/>
+    <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="8,3"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="MinHeight" Value="29"/>
+    <Setter Property="FontSize" Value="12.5"/><Setter Property="CaretBrush" Value="{StaticResource accent}"/>
     <Setter Property="SelectionBrush" Value="#7DAFFF"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="TextBox">
-        <Border x:Name="bound" CornerRadius="11" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+        <Border x:Name="bound" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
           <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch" Focusable="False"/>
         </Border>
         <ControlTemplate.Triggers>
@@ -84,14 +84,14 @@
     </Setter.Value></Setter>
   </Style>
   <Style TargetType="CheckBox">
-    <Setter Property="Foreground" Value="{StaticResource ink}"/><Setter Property="FontSize" Value="14"/>
+    <Setter Property="Foreground" Value="{StaticResource ink}"/><Setter Property="FontSize" Value="12.5"/>
     <Setter Property="Cursor" Value="Hand"/><Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="Padding" Value="5,0,0,0"/>
   </Style>
   <Style TargetType="ComboBox">
-    <Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{StaticResource ink}"/>
+    <Setter Property="FontSize" Value="12.5"/><Setter Property="Foreground" Value="{StaticResource ink}"/>
     <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#C7D1E0"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="MinHeight" Value="34"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="MinHeight" Value="29"/>
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
     <Setter Property="MaxDropDownHeight" Value="270"/>
     <Setter Property="Template"><Setter.Value>
@@ -100,7 +100,7 @@
           <ToggleButton x:Name="toggle" Focusable="False" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ClickMode="Press" Cursor="Hand">
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
-                <Border x:Name="cb" CornerRadius="10" BorderThickness="1" BorderBrush="#DADCE2" Background="White">
+                <Border x:Name="cb" CornerRadius="8" BorderThickness="1" BorderBrush="#DADCE2" Background="White">
                   <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" Foreground="#686B74" HorizontalAlignment="Right" Margin="0,0,11,0" VerticalAlignment="Center" FontSize="11"/>
                 </Border>
                 <ControlTemplate.Triggers>
@@ -111,8 +111,8 @@
             </ToggleButton.Template>
           </ToggleButton>
           <TextBlock x:Name="current" Margin="11,0,30,0" IsHitTestVisible="False" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{TemplateBinding Text}"/>
-          <TextBox x:Name="PART_EditableTextBox" Margin="3,2,29,2" Padding="6,0" Background="Transparent" Visibility="Hidden" BorderThickness="0" MinHeight="24" VerticalContentAlignment="Center"/>
-          <Border x:Name="focus" IsHitTestVisible="False" BorderThickness="1" CornerRadius="10"/>
+          <TextBox x:Name="PART_EditableTextBox" Margin="3,1,24,1" Padding="6,0" Background="Transparent" Visibility="Hidden" BorderThickness="0" MinHeight="24" VerticalContentAlignment="Center"/>
+          <Border x:Name="focus" IsHitTestVisible="False" BorderThickness="1" CornerRadius="8"/>
           <Popup Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
             <Border CornerRadius="12" Background="White" Margin="0,2" Padding="4" BorderThickness="1" BorderBrush="#C7D1E0" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
               <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
@@ -131,7 +131,7 @@
   </Style>
   <Style TargetType="ComboBoxItem">
     <Setter Property="Padding" Value="8,6"/><Setter Property="Foreground" Value="{StaticResource ink}"/>
-    <Setter Property="FontSize" Value="14"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FontSize" Value="12.5"/><Setter Property="Cursor" Value="Hand"/>
   </Style>
   <Style x:Key="slim" TargetType="ScrollBar">
     <Setter Property="Width" Value="9"/><Setter Property="MinWidth" Value="0"/>
@@ -164,10 +164,11 @@
     </Setter.Value></Setter>
   </Style>
   <Style TargetType="ListBoxItem">
+    <Setter Property="Height" Value="40"/>
     <Setter Property="Margin" Value="0,0,0,4"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="ListBoxItem">
-        <Border x:Name="row" Background="White" BorderThickness="1" CornerRadius="13" BorderBrush="#E6E7EC">
+        <Border x:Name="row" Background="White" BorderThickness="1" CornerRadius="10" BorderBrush="#E6E7EC">
           <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>

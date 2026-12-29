@@ -15,7 +15,8 @@ namespace QuickCmd {
     // Only optional window geometry, never a launch history. All measurements are logical pixels.
     [DataContract]
     internal sealed class WindowPrefs {
-        [DataMember] public double Width=468;
+        internal const double DefaultWidth=352,MinWidth=300,MinHeight=147;
+        [DataMember] public double Width=DefaultWidth;
         [DataMember] public double Height;
         [DataMember] public int Zoom=100;
         public static WindowPrefs Read(string path) {
@@ -24,7 +25,7 @@ namespace QuickCmd {
                 if(f.Exists && f.Length<=1024 && (f.Attributes&FileAttributes.ReparsePoint)==0)
                     using(var stream=File.OpenRead(path)) {
                         var p=(WindowPrefs)new DataContractJsonSerializer(typeof(WindowPrefs)).ReadObject(stream);
-                        if(p!=null && p.Width>=386 && p.Width<=10000 && (p.Height==0 || p.Height>=222 && p.Height<=10000)
+                        if(p!=null && p.Width>=MinWidth && p.Width<=10000 && (p.Height==0 || p.Height>=MinHeight && p.Height<=10000)
                             && p.Zoom>=80 && p.Zoom<=150 && p.Zoom%10==0)return p;
                     }
             } catch(Exception) { /* Missing or corrupt preferences must not disable the launcher. */ }
@@ -127,15 +128,15 @@ namespace QuickCmd {
             Resize(area.Width/dpi,area.Height/dpi);
         }
         void Resize(double width,double height) {
-            double s=Math.Min(prefs.Zoom/100.0,Math.Min((width-32)/386,(height-32)/222));
+            double s=Math.Min(prefs.Zoom/100.0,Math.Min((width-32)/WindowPrefs.MinWidth,(height-32)/WindowPrefs.MinHeight));
             s=Math.Max(.5,s);
             transform.ScaleX=transform.ScaleY=s;
             win.MinWidth=0;win.MinHeight=0;
             win.MaxWidth=Math.Max(150,width-16);win.MaxHeight=Math.Max(120,height-16);
-            win.MinWidth=Math.Min(win.MaxWidth,Math.Ceiling(386*s)+16);
-            win.MinHeight=Math.Min(win.MaxHeight,Math.Ceiling(222*s)+16);
+            win.MinWidth=Math.Min(win.MaxWidth,Math.Ceiling(WindowPrefs.MinWidth*s)+16);
+            win.MinHeight=Math.Min(win.MaxHeight,Math.Ceiling(WindowPrefs.MinHeight*s)+16);
             win.Width=Math.Min(win.MaxWidth,Math.Ceiling(prefs.Width*s)+16);
-            double h=prefs.Height==0?164+rows*60:prefs.Height;
+            double h=prefs.Height==0?WindowPrefs.MinHeight+(rows-1)*44:prefs.Height;
             win.Height=Math.Min(win.MaxHeight,Math.Ceiling(h*s)+16);
             scale.Content=Math.Round(s*100)+"%";
         }
@@ -165,8 +166,8 @@ namespace QuickCmd {
                 HorizontalAlignment=dx==0?HorizontalAlignment.Stretch:dx<0?HorizontalAlignment.Left:HorizontalAlignment.Right,
                 VerticalAlignment=dy==0?VerticalAlignment.Stretch:dy<0?VerticalAlignment.Top:VerticalAlignment.Bottom,
                 Cursor=dx==0?Cursors.SizeNS:dy==0?Cursors.SizeWE:dx==dy?Cursors.SizeNWSE:Cursors.SizeNESW,
-                Width=dx==0?Double.NaN:dy==0?12:21,Height=dy==0?Double.NaN:dx==0?12:21,
-                Margin=dx==0?new Thickness(21,0,21,0):dy==0?new Thickness(0,21,0,21):new Thickness(0)};
+                Width=dx==0?Double.NaN:dy==0?11:17,Height=dy==0?Double.NaN:dx==0?11:17,
+                Margin=dx==0?new Thickness(17,0,17,0):dy==0?new Thickness(0,17,0,17):new Thickness(0)};
             Point pointer=new Point();
             Rect original=new Rect();
             grip.DragStarted+=(s,e)=>{
@@ -179,13 +180,13 @@ namespace QuickCmd {
                     double width=Math.Max(win.MinWidth,Math.Min(win.MaxWidth,original.Width+dx*d.X));
                     if(dx<0)win.Left=original.Right-width;
                     win.Width=width;
-                    prefs.Width=Math.Max(386,Math.Round((width-16)/transform.ScaleX));
+                    prefs.Width=Math.Max(WindowPrefs.MinWidth,Math.Round((width-16)/transform.ScaleX));
                 }
                 if(dy!=0) {
                     double height=Math.Max(win.MinHeight,Math.Min(win.MaxHeight,original.Height+dy*d.Y));
                     if(dy<0)win.Top=original.Bottom-height;
                     win.Height=height;
-                    prefs.Height=Math.Max(222,Math.Round((height-16)/transform.ScaleY));
+                    prefs.Height=Math.Max(WindowPrefs.MinHeight,Math.Round((height-16)/transform.ScaleY));
                 }
                 dirty=true;
             };

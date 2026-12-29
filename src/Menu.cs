@@ -14,9 +14,9 @@ namespace QuickCmd {
         readonly Store store;
         Library data;
         readonly TextBox query;
-        readonly ComboBox filter;
+        readonly Button filter;
+        string activeGroup;
         readonly ListBox list;
-        readonly Button all, pinned;
         readonly TextBlock count, placeholder;
         readonly Grid results;
         readonly StackPanel empty;
@@ -26,44 +26,32 @@ namespace QuickCmd {
         readonly DispatcherTimer transient = new DispatcherTimer { Interval=TimeSpan.FromSeconds(3.0) };
         readonly WindowLayout layout;
         readonly Button direct;
-        readonly TextBlock inputHint;
+        readonly TextBlock filterLabel;
         readonly Button scale,plus,minus;
         public double ViewScale {get{return layout==null?1:layout.Percent/100.0;}}
-        public MenuWindow(Store store,Library lib):base(null,"QuickCmd",468,true) {
+        public MenuWindow(Store store,Library lib):base(null,"QuickCmd",WindowPrefs.DefaultWidth,true) {
             this.store=store;data=lib;
             var add=Ui.Btn("新建",()=>Edit(null,false),"clear","\uE710").Tip("新建命令  Ctrl+N");
-            add.Foreground=Ui.B(Ui.Blue);add.FontSize=13;add.FontWeight=FontWeights.SemiBold;
-            add.MinHeight=28;add.Height=28;add.Padding=new Thickness(7,0,6,0);Actions.Children.Add(add);
-            var panel=Ui.GridOf("*","Auto,Auto,*").Space(14,0,14,0);
+            add.Foreground=Ui.B(Ui.Blue);add.FontSize=12;add.FontWeight=FontWeights.SemiBold;
+            add.MinHeight=24;add.Height=24;add.Padding=new Thickness(4,0,3,0);Actions.Children.Add(add);
+            var panel=Ui.GridOf("*","Auto,*").Space(10,0,10,0);
             Body.Child=panel;
-            var search=Ui.Place(Ui.GridOf("Auto,*,Auto,Auto,Auto"),panel);search.Height=44;
+            var search=Ui.Place(Ui.GridOf("Auto,*,Auto,Auto,Auto"),panel);search.Height=34;
             query=Ui.Input("直接运行或搜索已保存的命令","",RunLine.MaxLength);
-            query.FontSize=15;query.Padding=new Thickness(36,5,127,5);
+            query.FontSize=13;query.Padding=new Thickness(27,2,96,2);
             Grid.SetColumnSpan(query,5);search.Children.Add(query);
-            Ui.Place(Ui.Glyph("\uE721",16,"#777B84").Space(12),search).IsHitTestVisible=false;
-            placeholder=Ui.Place(Ui.Txt("输入命令、路径或搜索快捷命令",13.5,"#81848B").Space(9),search,1);
+            Ui.Place(Ui.Glyph("\uE721",13,"#737784").Space(9),search).IsHitTestVisible=false;
+            placeholder=Ui.Place(Ui.Txt("运行命令或搜索",12,"#777C85").Space(6),search,1);
             placeholder.IsHitTestVisible=false;
             var clear=Ui.Place(Ui.IconBtn("\uE894","清空输入",()=>{query.Clear();query.Focus();}),search,2);
             clear.Visible(false);
-            var open=Ui.Place(Ui.IconBtn("\uE8B7","浏览文件  Ctrl+O",Browse).Space(0,0,4,0),search,3);
-            open.Foreground=Ui.B("#686F7B");open.Content=Ui.Folder("#686F7B");
-            direct=Ui.Place(Ui.Btn("运行",()=>RunInput(false),"primary").Space(0,0,6,0),search,4);
-            direct.MinHeight=29;direct.Height=32;direct.Width=59;direct.FontSize=13.5;
-            direct.Padding=new Thickness(0);direct.Tip("直接运行上方输入的内容  Enter");
+            var open=Ui.Place(Ui.IconBtn("\uE8B7","浏览文件  Ctrl+O",Browse).Space(0,0,2,0),search,3);
+            open.Content=Ui.Folder("#686F7B");
+            direct=Ui.Place(Ui.Btn("运行",()=>RunInput(false),"primary").Space(0,0,4,0),search,4);
+            direct.MinHeight=24;direct.Height=25;direct.Width=44;direct.FontSize=12;
+            direct.Padding=new Thickness(0);direct.Tip("直接运行输入内容  Enter");
             direct.IsEnabled=false;
-            var filters=Ui.Place(Ui.GridOf("Auto,*,Auto,Auto"),panel,0,1);filters.Height=42;
-            all=Ui.Btn("全部",()=>{onlyPinned=false;Rebuild(null);},"clear");
-            pinned=Ui.Btn("已置顶",()=>{onlyPinned=true;Rebuild(null);},"clear");
-            foreach(var b in new[]{all,pinned}) {
-                b.MinHeight=23;b.Height=23;b.FontSize=12.5;b.Width=58;
-                b.Padding=new Thickness(3,0,3,0);b.VerticalAlignment=VerticalAlignment.Center;
-            }
-            Ui.Place(Ui.Box(Ui.H(all,pinned),"#E7E8ED",11,2,2),filters);
-            filter=Ui.Place(Ui.Combo("按分类筛选"),filters,2);
-            filter.Width=106;filter.MinHeight=27;filter.Height=27;filter.FontSize=12.5;filter.VerticalAlignment=VerticalAlignment.Center;
-            Ui.Place(Ui.IconBtn("\uE713","管理分类",Manage).Space(4),filters,3);
-            filter.SelectionChanged+=(s,e)=>{if(!refreshing)Rebuild(null);};
-            results=Ui.Place(Ui.GridOf("*"),panel,0,2);
+            results=Ui.Place(Ui.GridOf("*").Space(0,6,0,0),panel,0,1);
             list=Ui.Place(new CommandList(this) { Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(0),
                     HorizontalContentAlignment=HorizontalAlignment.Stretch,Focusable=false,FocusVisualStyle=null },results);
             list.Resources[typeof(ScrollBar)]=Application.Current.FindResource("slim");
@@ -73,22 +61,26 @@ namespace QuickCmd {
                 if(!refreshing && list.SelectedItem!=null) {list.ScrollIntoView(list.SelectedItem);UpdateCount();}
             };
             empty=Ui.Place(new StackPanel {HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center},results);
-            none=Ui.Txt("",13,Ui.Quiet);empty.Children.Add(none);
+            none=Ui.Txt("",11.5,Ui.Quiet);empty.Children.Add(none);
             next=Ui.Btn("",()=>{if(query.Text.Trim().Length!=0 || data.Commands.Count==0)Edit(null,false);
                 else {ResetFilters();Rebuild(null);Ui.FocusLater(query);}},"clear");
-            next.FontSize=13;next.MinHeight=25;next.Foreground=Ui.B(Ui.Blue);
+            next.FontSize=11.5;next.Padding=new Thickness(6,0,6,0);next.MinHeight=22;next.Height=22;next.Foreground=Ui.B(Ui.Blue);
             next.HorizontalAlignment=HorizontalAlignment.Center;empty.Children.Add(next);
-            var bottom=Ui.GridOf("Auto,*,Auto").Space(17,0,17,4);
-            bottom.Height=28;
-            count=Ui.Place(Ui.Txt("",11.5,Ui.Quiet),bottom);
-            inputHint=Ui.Place(Ui.Txt("",11.5,"#727681").Space(12,0,4,0),bottom,1);
+            var bottom=Ui.GridOf("Auto,*,Auto").Space(10,0,10,3);
+            bottom.Height=25;
+            filterLabel=Ui.Txt("",11.5,"#444852",true);filterLabel.MaxWidth=93;
+            filter=Ui.Btn("",ShowFilters,"clear").Tip("筛选命令或管理分类");
+            filter.Content=Ui.H(filterLabel,Ui.Glyph("\uE70D",9,Ui.Quiet).Space(5));
+            filter.Padding=new Thickness(4,0,4,0);filter.MinHeight=23;filter.Height=23;
+            Ui.Place(filter,bottom);
+            count=Ui.Place(Ui.Txt("",11,Ui.Quiet).Space(6,0,4,0),bottom,1);
             plus=Ui.Btn("+",()=>layout.Zoom(10),"clear").Tip("放大  Ctrl + 加号");
             minus=Ui.Btn("−",()=>layout.Zoom(-10),"clear").Tip("缩小  Ctrl + 减号");
             foreach(var b in new[]{minus,plus}){
-                b.Width=25;b.MinHeight=24;b.Height=24;b.Padding=new Thickness(0);b.FontSize=17;b.Foreground=Ui.B("#555A66");
+                b.Width=22;b.MinHeight=22;b.Height=22;b.Padding=new Thickness(0);b.FontSize=16;b.Foreground=Ui.B("#555A66");
             }
             scale=Ui.Btn("",()=>layout.Reset(),"clear").Tip("恢复默认大小及位置  Ctrl+0");
-            scale.FontSize=11.5;scale.Padding=new Thickness(0);scale.MinHeight=24;scale.Height=24;scale.Width=42;
+            scale.FontSize=11;scale.Padding=new Thickness(0);scale.MinHeight=22;scale.Height=22;scale.Width=35;
             Ui.Place(Ui.H(minus,scale,plus),bottom,2);
             Footer.Child=bottom;
             transient.Tick+=(s,e)=>{transient.Stop();UpdateCount();};
@@ -139,7 +131,7 @@ namespace QuickCmd {
                 ScrollViewer.SetCanContentScroll(this,true);
                 VirtualizingPanel.SetIsVirtualizing(this,true);
                 VirtualizingPanel.SetVirtualizationMode(this,VirtualizationMode.Recycling);
-                VirtualizingPanel.SetScrollUnit(this,ScrollUnit.Pixel);
+                VirtualizingPanel.SetScrollUnit(this,ScrollUnit.Item);
                 VirtualizingPanel.SetCacheLengthUnit(this,VirtualizationCacheLengthUnit.Item);
                 VirtualizingPanel.SetCacheLength(this,new VirtualizationCacheLength(1));
             }
@@ -175,7 +167,7 @@ namespace QuickCmd {
             return text.Trim().Length>0 && index<0;
         }
         void KeyPress(object sender,KeyEventArgs e) {
-            if(e.Key==Key.ImeProcessed || e.Key==Key.DeadCharProcessed || filter.IsDropDownOpen)return;
+            if(e.Key==Key.ImeProcessed || e.Key==Key.DeadCharProcessed)return;
             var mods=Keyboard.Modifiers;
             if(mods==ModifierKeys.Control && (e.Key==Key.OemPlus || e.Key==Key.Add || e.Key==Key.OemMinus || e.Key==Key.Subtract)) {
                 e.Handled=true;layout.Zoom(e.Key==Key.OemMinus || e.Key==Key.Subtract?-10:10);
@@ -211,30 +203,53 @@ namespace QuickCmd {
         }
         void UpdateCount() {
             bool filtered=list.Items.Count!=data.Commands.Count;
-            count.Text=filtered?String.Format("{0} / {1} 条",list.Items.Count,data.Commands.Count):data.Commands.Count+" 条命令";
-            inputHint.Text=WantsInput(query.Text,list.SelectedIndex)?
-                (list.Items.Count==0?"Enter 直接运行":"Enter 直接运行    ↓ 选快捷命令"):
-                (Selected()!=null?"↑↓ 选择    Enter 运行    F2 编辑":"Ctrl + N 新建命令");
+            count.Text=filtered?String.Format("{0} / {1} 条",list.Items.Count,data.Commands.Count):data.Commands.Count+" 条";
+            if(direct.IsEnabled) {
+                if(Selected()!=null)count.Text="Enter 运行选中项";
+                else count.Text=list.Items.Count>0?"↓ 选快捷命令":"Enter 直接运行";
+            }
             count.Foreground=Ui.B(Ui.Quiet);
         }
         void Status(string s) {
             transient.Stop();count.Text=s;count.Foreground=Ui.B("#166850");transient.Start();
         }
         void ResetFilters() {
-            refreshing=true;
-            onlyPinned=false;query.Clear();
-            filter.Items.Clear();filter.Items.Add("全部分类");foreach(var g in data.Groups)filter.Items.Add(g);filter.Items.Add(Labels.Other);
-            filter.SelectedIndex=0;refreshing=false;
+            refreshing=true;onlyPinned=false;activeGroup=null;query.Clear();refreshing=false;
         }
-        void StyleTab(Button b,bool selected) {
-            b.Background=Ui.B(selected?"#FFFFFF":"#00FFFFFF");
-            b.Foreground=Ui.B(selected?Ui.Ink:Ui.Quiet);
-            b.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
+        void ApplyFilter(string group,bool pins) {
+            activeGroup=group;onlyPinned=pins;Rebuild(null);Ui.FocusLater(query);
+        }
+        internal ContextMenu FilterOptions() {
+            var menu=new ContextMenu {FontFamily=FontFamily,FontSize=12.5,Padding=new Thickness(3)};
+            Action<string,bool,Action> option=(label,on,act)=>{
+                var item=new MenuItem {Header=new TextBlock{Text=label},IsCheckable=true,IsChecked=on,
+                    Padding=new Thickness(6,4,10,4)};
+                AutomationPropertiesName(item,label);
+                item.Click+=(s,e)=>act();menu.Items.Add(item);
+            };
+            option("全部命令",!onlyPinned && activeGroup==null,()=>ApplyFilter(null,false));
+            option("只看置顶",onlyPinned,()=>ApplyFilter(activeGroup,!onlyPinned));
+            menu.Items.Add(new Separator());
+            option("全部分类",activeGroup==null,()=>ApplyFilter(null,onlyPinned));
+            foreach(string name in data.Groups) {
+                var group=name;
+                option(group,activeGroup==group,()=>ApplyFilter(group,onlyPinned));
+            }
+            option(Labels.Other,activeGroup=="",()=>ApplyFilter("",onlyPinned));
+            menu.Items.Add(new Separator());
+            var manage=new MenuItem {Header="管理分类",Icon=Ui.Glyph("\uE713",13),Padding=new Thickness(6,4,10,4)};
+            manage.Click+=(s,e)=>Manage();menu.Items.Add(manage);
+            return menu;
+        }
+        void ShowFilters() {
+            var menu=FilterOptions();
+            menu.PlacementTarget=filter;menu.Placement=PlacementMode.Top;menu.IsOpen=true;
         }
         void Rebuild(string selected) {
             refreshing=true;transient.Stop();
-            StyleTab(all,!onlyPinned);StyleTab(pinned,onlyPinned);
-            var f=filter.SelectedIndex<=0?null:filter.SelectedIndex==filter.Items.Count-1?"":(string)filter.SelectedItem;
+            var f=activeGroup;
+            filterLabel.Text=f==null?(onlyPinned?"只看置顶":"全部命令"):(onlyPinned?"★ ":"")+Labels.GroupName(f);
+            filterLabel.Foreground=Ui.B(onlyPinned || f!=null?Ui.Blue:"#444852");
             var found=data.Filter(query.Text,f,onlyPinned).ToList();
             var previous=list.ItemsSource as List<Entry>;
             if(previous==null || previous.Count!=found.Count || !previous.SequenceEqual(found)) {
@@ -255,7 +270,7 @@ namespace QuickCmd {
         }
         static void AutomationPropertiesName(DependencyObject el,string s) { System.Windows.Automation.AutomationProperties.SetName(el,s); }
         FrameworkElement Row(Entry c,ListBoxItem li) {
-            var row=Ui.GridOf("Auto,*,Auto,Auto").Space(10,0,10,0);row.Height=54;
+            var row=Ui.GridOf("Auto,*,Auto,Auto").Space(7,0,7,0);row.Height=37;
             string symbol="\uE756",bg="#4175E6";
             if(c.Kind=="folder"){bg="#F29E22";}
             else if(c.Kind=="url"){symbol="\uE774";bg="#12A894";}
@@ -263,20 +278,23 @@ namespace QuickCmd {
             else if(c.Kind=="run"){symbol="\uE768";bg="#1385F5";}
             else if(c.Kind=="python" || c.Target.EndsWith(".py",StringComparison.OrdinalIgnoreCase)){symbol="\uE943";bg="#925BCB";}
             else if(c.Kind=="file" && !new[]{".cmd",".bat",".ps1"}.Any(ext=>c.Target.EndsWith(ext,StringComparison.OrdinalIgnoreCase)))symbol="\uE8A5";
-            var tile=Ui.Place(Ui.Box(c.Kind=="folder"?Ui.Folder("#FFFFFF"):(FrameworkElement)Ui.Glyph(symbol,17,"#FFFFFF"),bg,9,0,0),row);
-            tile.Width=32;tile.Height=32;tile.Tip(Labels.Type(c.Kind));
-            var center=Ui.Place(Ui.GridOf("*","Auto,Auto").Space(10,0,6),row,1);
+            var tile=Ui.Place(Ui.Box(c.Kind=="folder"?Ui.Folder("#FFFFFF"):(FrameworkElement)Ui.Glyph(symbol,14,"#FFFFFF"),bg,7,0,0),row);
+            tile.Width=25;tile.Height=25;tile.Tip(Labels.Type(c.Kind));
+            var center=Ui.Place(Ui.GridOf("*","Auto,Auto").Space(7,0,3),row,1);
             center.VerticalAlignment=VerticalAlignment.Center;
             var title=Ui.Place(Ui.GridOf("Auto,Auto,*"),center);
-            var t=Ui.Place(Ui.Txt(c.Name,14,Ui.Ink,true),title);t.MaxWidth=166;
-            var badge=Ui.Place(Ui.Box(Ui.Txt(Labels.GroupName(c.Group),10.5,"#596676"),"#E5EAF1",5,5,1).Space(7),title,1);
-            badge.MaxWidth=74;
+            var t=Ui.Place(Ui.Txt(c.Name,12.5,Ui.Ink,true),title);t.MaxWidth=166;
+            var badge=Ui.Place(Ui.Box(Ui.Txt(Labels.GroupName(c.Group),10,"#555F70"),"#E4EAF2",4,4,0).Space(5),title,1);
+            badge.MaxWidth=62;
             center.SizeChanged+=(s,e)=>{
-                bool show=center.ActualWidth>=205 && c.Group.Length!=0;
+                bool show=center.ActualWidth>=184 && c.Group.Length!=0 && c.Name.Length<=18;
                 badge.Visible(show);
-                t.MaxWidth=Math.Max(28,center.ActualWidth-(show?83:0));
+                t.MaxWidth=Math.Max(28,center.ActualWidth-(show?68:0));
             };
-            Ui.Place(Ui.Txt(c.Summary(),11.5,Ui.Quiet).Space(0,2,0,0),center,0,1);
+            // Keep the service interruption warning visible on the narrowest preset row.
+            string subtitle=c.Target=="GlideX-USB.cmd" && c.Note=="重启多屏中心服务，会中断正在进行的投屏或传输。"
+                ?"重启服务会中断投屏或传输":c.Summary();
+            Ui.Place(Ui.Txt(subtitle,10.5,Ui.Quiet).Space(0,1,0,0),center,0,1);
             center.Tip(c.Name+"  ·  "+Labels.Type(c.Kind)+"\n"+c.Target+(c.Arguments==""?"":" "+c.Arguments)+(c.Note==""?"":"\n"+c.Note));
             var tools=Ui.Place(Ui.H(),row,2);
             var star=Ui.IconBtn(c.Pin?"\uE735":"\uE734",c.Pin?"取消置顶":"置顶",()=>Pin(c));
@@ -290,15 +308,15 @@ namespace QuickCmd {
                 actions.Placement=PlacementMode.Bottom;actions.IsOpen=true;
             };
             tools.Children.Add(more);
-            var run=Ui.Place(Ui.IconBtn("\uE768","运行「"+c.Name+"」"+(c.Admin?"（管理员）":""),()=>{li.IsSelected=true;Launch(c);}).Space(5),row,3);
-            run.Height=30;run.Width=33;run.Background=Ui.B("#DDEBFF");run.Foreground=Ui.B("#006BE5");
-            ((TextBlock)run.Content).FontSize=14;
+            var run=Ui.Place(Ui.IconBtn("\uE768","运行「"+c.Name+"」"+(c.Admin?"（管理员）":""),()=>{li.IsSelected=true;Launch(c);}).Space(2),row,3);
+            run.Height=25;run.Width=26;run.Background=Ui.B("#DDEBFF");run.Foreground=Ui.B("#006BE5");
+            ((TextBlock)run.Content).FontSize=12;
             return row;
         }
         ContextMenu More(Entry e) {
-            var menu=new ContextMenu { FontFamily=FontFamily, FontSize=14, Padding=new Thickness(4) };
+            var menu=new ContextMenu { FontFamily=FontFamily, FontSize=12.5, Padding=new Thickness(3) };
             Action<string,string,Action,bool> item=(caption,icon,act,enabled)=>{
-                var mi=new MenuItem { Header=caption,Icon=Ui.Glyph(icon,14),IsEnabled=enabled,Padding=new Thickness(9,6,14,6) };
+                var mi=new MenuItem { Header=caption,Icon=Ui.Glyph(icon,14),IsEnabled=enabled,Padding=new Thickness(7,4,10,4) };
                 mi.Click+=(s,a)=>act();
                 if(caption=="删除命令")mi.Foreground=Ui.B("#BA3446");
                 menu.Items.Add(mi);
@@ -342,7 +360,7 @@ namespace QuickCmd {
             var draft=c==null?new Entry {Kind="run",Target=query.Text.Trim()}:c.Copy();
             int index=c==null||duplicate?-1:data.Commands.IndexOf(c);
             if(duplicate){draft.Name=draft.Name.Substring(0,Math.Min(68,draft.Name.Length))+" 副本"; draft.Confirm=true; draft.Admin=false;}
-            if(c==null && filter.SelectedIndex>0 && filter.SelectedIndex<=data.Groups.Count)draft.Group=(string)filter.SelectedItem;
+            if(c==null && activeGroup!=null)draft.Group=activeGroup;
             var dialog=new Editor(this,copy,draft,index,store.Root,lib=>store.Save(lib));
             if(dialog.ShowDialog()==true) {
                 data=copy;ResetFilters();Rebuild(dialog.SavedName);Status(index<0?"已添加命令":"已保存修改");
