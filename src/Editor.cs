@@ -12,11 +12,12 @@ namespace QuickCmd {
     sealed class Editor:Sheet {
         readonly TextBox name, target,args, note, work;
         readonly ComboBox group;
-        readonly ComboBox modes;
+        readonly Button[] modes=new Button[7];
         int selectedType;
         readonly CheckBox pin,confirm,admin,keep;
         readonly Button browse;
-        readonly TextBlock targetLabel,help,alert;
+        readonly TextBlock help,alert;
+        string targetLabel;
         readonly FrameworkElement arguments, working;
         readonly string root;
         readonly Library library;
@@ -33,13 +34,27 @@ namespace QuickCmd {
             var panel=new StackPanel().Space(15,1,15,1);Scrolled(panel);
             var first=Ui.GridOf("*,152").Space(0,0,0,8);panel.Children.Add(first);
             name=Ui.Input("命令名称",draft.Name,72);
-            modes=Ui.Combo("运行方式");
-            foreach(string mode in Labels.Names)modes.Items.Add(mode);
-            selectedType=Array.IndexOf(Labels.Kinds,draft.Kind);
-            modes.SelectedIndex=selectedType;
+            group=Ui.Combo("分类，可直接输入新名称");
+            group.IsEditable=true;group.IsTextSearchEnabled=false;
+            group.Items.Add(Labels.Other);foreach(var g in library.Groups)group.Items.Add(g);
+            group.Text=Labels.GroupName(draft.Group);
+            group.ToolTip="选择已有分类或直接输入新名称";
             Ui.Place(Ui.Field("命令名称",name).Space(0,0,10),first);
-            Ui.Place(Ui.Field("运行方式",modes),first,1);
-            targetLabel=Ui.Label("文件路径");panel.Children.Add(targetLabel);
+            Ui.Place(Ui.Field("分类 · 可新建",group),first,1);
+            selectedType=Array.IndexOf(Labels.Kinds,draft.Kind);
+            var strip=Ui.GridOf("63*,68*,51*,40*,42*,75*,55*");
+            string[] captions={"程序/文件","文件夹","网址","CMD","PowerShell","Python","直接运行"};
+            for(int i=0;i<modes.Length;i++){
+                int id=i;
+                var b=Ui.Btn(captions[i],()=>{
+                    if(selectedType==id)return;
+                    selectedType=id;keep.IsChecked=Current=="cmd"||Current=="ps"||Current=="python";
+                    Update();
+                },"clear").Tip(Labels.Names[i]);
+                b.FontSize=11.5;b.MinHeight=24;b.Height=24;b.Padding=new Thickness(1,0,1,0);
+                modes[i]=Ui.Place(b,strip,(i+1)%7);
+            }
+            panel.Children.Add(Ui.Box(strip,"#E7E8ED",9,2,2).Space(0,0,0,6));
             var path=Ui.GridOf("*,Auto");panel.Children.Add(path);
             target=Ui.Place(Ui.Input("目标或命令",draft.Target,RunLine.MaxLength),path);
             browse=Ui.Place(Ui.Btn("浏览",()=>Pick(target,Current=="folder")).Space(8),path,1);browse.Height=29;
@@ -49,15 +64,8 @@ namespace QuickCmd {
             var loc=Ui.GridOf("*,Auto");
             work=Ui.Place(Ui.Input("工作目录",draft.Directory),loc);Ui.Place(Ui.Btn("浏览",()=>Pick(work,true)).Space(8),loc,1).Height=29;
             working=Ui.Field("工作目录（可选）",loc).Space(0,8,0,0);panel.Children.Add(working);
-            var meta=Ui.GridOf("152,*").Space(0,8,0,0);panel.Children.Add(meta);
-            group=Ui.Combo("分类，可直接输入新名称");
-            group.IsEditable=true;group.IsTextSearchEnabled=false;
-            group.Items.Add(Labels.Other);foreach(var g in library.Groups)group.Items.Add(g);
-            group.Text=Labels.GroupName(draft.Group);
-            group.ToolTip="选择已有分类或直接输入新名称";
             note=Ui.Input("备注",draft.Note,240);
-            Ui.Place(Ui.Field("分类 · 可新建",group).Space(0,0,10),meta);
-            Ui.Place(Ui.Field("备注（可选）",note),meta,1);
+            panel.Children.Add(Ui.Field("备注（可选）",note).Space(0,8,0,0));
             pin=Check("置顶",draft.Pin);
             confirm=Check("运行前确认",draft.Confirm);
             admin=Check("以管理员身份运行",draft.Admin);
@@ -71,12 +79,7 @@ namespace QuickCmd {
             alert=Ui.Txt("",13,"#B43646").Space(0,2,0,9);alert.TextWrapping=TextWrapping.Wrap;alert.Visible(false);panel.Children.Add(alert);
             Buttons("保存",Accept,"Ctrl + Enter 保存");
 
-            modes.SelectionChanged+=(s,e)=>{
-                if(modes.SelectedIndex<0 || modes.SelectedIndex==selectedType)return;
-                selectedType=modes.SelectedIndex;
-                keep.IsChecked=Current=="cmd"||Current=="ps"||Current=="python";
-                Update();
-            };
+
             admin.Click+=(s,e)=>Update();
             target.TextChanged+=(s,e)=>Update();
             KeyDown+=(s,e)=>{ if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;Accept();} };
@@ -102,7 +105,14 @@ namespace QuickCmd {
                 "选择 .py 文件。运行时使用本机 PATH 中的 Python。",
                 "可输入程序、路径或命令行，例如 notepad 或 %TEMP%。"
             };
-            targetLabel.Text=titles[selectedType];help.Text=hints[selectedType];
+            targetLabel=titles[selectedType];help.Text=hints[selectedType];
+            System.Windows.Automation.AutomationProperties.SetName(target,targetLabel);
+            for(int i=0;i<modes.Length;i++) {
+                bool on=i==selectedType;
+                modes[i].Background=Ui.B(on?"#FFFFFF":"#00FFFFFF");
+                modes[i].Foreground=Ui.B(on?"#0066D5":"#4F515C");
+                modes[i].FontWeight=on?FontWeights.SemiBold:FontWeights.Normal;
+            }
             target.MinHeight=shell?45:29;
             target.TextWrapping=shell?TextWrapping.Wrap:TextWrapping.NoWrap;
             target.MaxHeight=shell?80:29;
@@ -133,7 +143,7 @@ namespace QuickCmd {
                     Admin=admin.Visibility==Visibility.Visible && admin.IsChecked==true,
                     KeepOpen=keep.Visibility==Visibility.Visible && keep.IsChecked==true };
                 e.Name=Labels.OneLine(e.Name,"命令名称",72,false);
-                string address=Labels.OneLine(target.Text,targetLabel.Text,Current=="run"?RunLine.MaxLength:e.IsShell?7200:2048,false);
+                string address=Labels.OneLine(target.Text,targetLabel,Current=="run"?RunLine.MaxLength:e.IsShell?7200:2048,false);
                 e.Target=(e.IsShell||Current=="url"||Current=="run")?address:Runner.CleanPath(address);
                 if(working.Visibility==Visibility.Visible)e.Directory=Runner.CleanPath(work.Text);
                 if(arguments.Visibility==Visibility.Visible)e.Arguments=args.Text.Trim();

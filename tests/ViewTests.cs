@@ -82,7 +82,7 @@ internal static class ViewTests {
             Check(Field<TextBlock>(create,"alert").IsVisible && store.Load().Commands.Count==1,"empty editor stays open, no write");
             Field<TextBox>(create,"name").Text="测试 甲";
             Field<ComboBox>(create,"group").Text="分组甲";
-            Field<ComboBox>(create,"modes").SelectedIndex=3;
+            Field<Button[]>(create,"modes")[3].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Field<TextBox>(create,"target").Text="echo hello>should-not-exist.txt";
             Press(create,"保存");
         },true);
@@ -233,11 +233,12 @@ internal static class ViewTests {
         var editor=new Editor(win,model.Copy(),new Entry(),-1,store.Root,lib=>{throw new Exception("editor must not write");}){
             WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=2,ShowActivated=false,ShowInTaskbar=false};
         editor.Show();Settle(editor);
-        var choices=Field<ComboBox>(editor,"modes");
+        var choices=Field<Button[]>(editor,"modes");
         Paint((FrameworkElement)editor.Content,Path.Combine(outPath,"edit-file.png"));
-        Check(choices.Items.Count==7 && Field<CheckBox>(editor,"confirm").IsChecked==true && Field<CheckBox>(editor,"admin").IsChecked==false,"seven modes, normal user by default");
-        for(int i=0;i<choices.Items.Count;i++){
-            choices.SelectedIndex=i;Settle(editor);
+        Check(choices.Length==7 && Field<CheckBox>(editor,"confirm").IsChecked==true && Field<CheckBox>(editor,"admin").IsChecked==false,"seven modes, normal user by default");
+        for(int i=0;i<choices.Length;i++){
+            choices[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(editor);
+            Check(choices[i].ActualWidth>=35 && choices[i].IsVisible,"compact mode button "+i);
             if(i==6) {
                 Paint((FrameworkElement)editor.Content,Path.Combine(outPath,"edit-run.png"));
                 Check(editor.ActualWidth<=447 && editor.ActualHeight<=356,"direct editor fits compact sheet");

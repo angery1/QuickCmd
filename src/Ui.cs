@@ -210,6 +210,12 @@ namespace QuickCmd {
                 ratio=Math.Min(ratio,(SystemParameters.WorkArea.Width-38)/w);
                 Layout.LayoutTransform=new ScaleTransform(ratio,ratio);
                 Width=w*ratio+16;
+                SizeChanged+=(s,e)=>{
+                    if(!IsLoaded || !ShowActivated || owner==null || !e.HeightChanged)return;
+                    Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{
+                        if(IsVisible && owner.IsVisible)DesktopArea.Place(this,DesktopArea.Current(owner),false,owner);
+                    }));
+                };
                 Loaded+=(s,e)=>{
                     if(!ShowActivated || owner==null)return;
                     var screen=DesktopArea.Current(owner);
