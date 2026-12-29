@@ -1,0 +1,16 @@
+/artifacts/
+/bin/
+/obj/
+/.vs/
+*.user
+*.suo
+*.exe
+*.dll
+*.pdb
+*.tmp
+*.zip
+*.log
+commands.json
+commands.bak.json
+*.local.*
+.env

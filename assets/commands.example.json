@@ -1,0 +1,13 @@
+{
+  "Version": 1,
+  "Groups": ["系统维护"],
+  "Commands": [
+    {
+      "Name": "恢复 iPad USB 连接", "Group": "系统维护",
+      "Kind": "file", "Target": "GlideX-USB.cmd",
+      "Arguments": "", "Directory": "",
+      "Note": "重启多屏中心服务，会中断正在进行的投屏或传输。",
+      "Pin": true, "Confirm": false, "Admin": false, "KeepOpen": false
+    }
+  ]
+}
